@@ -371,6 +371,58 @@ function moveToward(current, target, maxDelta) {
   return current + Math.sign(target - current) * maxDelta;
 }
 
+class SoundFX {
+  constructor() {
+    this.muted = false;
+    this.ctx = null;
+  }
+
+  ensureContext() {
+    if (this.muted || typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  playTone(freq, endFreq, duration, type = "sine", gainLevel = 0.08) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    gain.gain.setValueAtTime(gainLevel, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  play(event) {
+    if (this.muted) return;
+    if (event === "jump") {
+      this.playTone(280, 520, 0.14, "sine", 0.07);
+    } else if (event === "token") {
+      this.playTone(580, 880, 0.16, "triangle", 0.09);
+    } else if (event === "clear") {
+      this.playTone(440, 660, 0.2, "triangle", 0.09);
+    } else if (event === "win") {
+      this.playTone(523, 1046, 0.35, "triangle", 0.1);
+    } else if (event === "lose") {
+      this.playTone(240, 110, 0.26, "sawtooth", 0.06);
+    }
+  }
+}
+
 class AirCurrentGame {
   constructor(canvas) {
     this.canvas = canvas;
@@ -395,6 +447,7 @@ class AirCurrentGame {
     this.endMessage = "";
     this.popups = [];
     this.overlay = null;
+    this.sfx = new SoundFX();
     this.keys = {
       left: false,
       right: false,
@@ -411,6 +464,12 @@ class AirCurrentGame {
 
   attachUI(ui) {
     this.overlay = ui;
+    if (ui.muteBtn) {
+      ui.muteBtn.addEventListener("click", () => {
+        ui.muteBtn.blur();
+        this.toggleMute();
+      });
+    }
     if (ui.restartBtn) {
       ui.restartBtn.addEventListener("click", () => {
         ui.restartBtn.blur();
@@ -476,6 +535,13 @@ class AirCurrentGame {
     this.syncOverlay();
   }
 
+  toggleMute() {
+    this.sfx.muted = !this.sfx.muted;
+    if (this.overlay && this.overlay.muteBtn) {
+      this.overlay.muteBtn.textContent = this.sfx.muted ? "Sound: Off" : "Sound: On";
+    }
+  }
+
   restart() {
     if (this.status === "won") {
       this.loadLevel(0, false);
@@ -494,6 +560,7 @@ class AirCurrentGame {
     this.lossReason = reason;
     this.endTitle = title;
     this.endMessage = message;
+    this.sfx.play("lose");
     this.resetInputs();
     this.syncOverlay();
   }
@@ -571,6 +638,11 @@ class AirCurrentGame {
     if (code === "KeyR" || code === "r" || code === "R") {
       if (event.preventDefault) event.preventDefault();
       this.restart();
+      return;
+    }
+    if (code === "KeyM" || code === "m" || code === "M") {
+      if (event.preventDefault) event.preventDefault();
+      this.toggleMute();
       return;
     }
     if (code === "ArrowLeft" || code === "KeyA" || code === "a" || code === "A") {
@@ -665,6 +737,7 @@ class AirCurrentGame {
         token.collected = true;
         this.score += token.value;
         this.totalTokensCollected += 1;
+        this.sfx.play("token");
         this.popups.push({
           x: token.x,
           y: token.y - 10,
@@ -708,10 +781,12 @@ class AirCurrentGame {
       if (this.levelIndex + 1 < this.levels.length) {
         this.status = "transition";
         this.transitionTimer = 1.25;
+        this.sfx.play("clear");
       } else {
         this.status = "won";
         this.endTitle = "All Currents Mastered!";
         this.endMessage = "You rode every wind current and reached the final sky exit!";
+        this.sfx.play("win");
         this.resetInputs();
         this.syncOverlay();
       }
@@ -781,6 +856,7 @@ class AirCurrentGame {
       p.grounded = false;
       p.coyoteTimer = 0;
       p.jumpBufferTimer = 0;
+      this.sfx.play("jump");
     }
 
     this.activeWindZones = getActiveWindZones(p, this.windZones);
@@ -1440,6 +1516,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     if (canvas) {
       const game = new AirCurrentGame(canvas);
       game.attachUI({
+        muteBtn: document.getElementById("muteButton"),
         restartBtn: document.getElementById("restartButton"),
         container: document.getElementById("stateOverlay"),
         badge: document.getElementById("overlayBadge"),

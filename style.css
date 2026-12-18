@@ -59,6 +59,27 @@ body {
   color: #35668c;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-secondary-pill {
+  padding: 7px 12px;
+  border: 1.5px solid #9cc9ea;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #0e4d7a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-secondary-pill:hover {
+  background: #ffffff;
+}
+
 .btn-restart {
   padding: 7px 14px;
   border: 0;
