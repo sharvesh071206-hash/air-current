@@ -509,7 +509,27 @@ class AirCurrentGame {
         this.restartFromBeginning();
       });
     }
+    this.bindTouchButton(ui.touchLeft, "left");
+    this.bindTouchButton(ui.touchRight, "right");
+    this.bindTouchButton(ui.touchJump, "jump");
     this.syncOverlay();
+  }
+
+  bindTouchButton(btn, action) {
+    if (!btn) return;
+    const setHeld = (held, event) => {
+      if (event && event.preventDefault) event.preventDefault();
+      if (action === "left") this.keys.left = held;
+      if (action === "right") this.keys.right = held;
+      if (action === "jump") {
+        if (held && !this.keys.jumpHeld) this.keys.jumpPressed = true;
+        this.keys.jumpHeld = held;
+      }
+    };
+    btn.addEventListener("pointerdown", (e) => setHeld(true, e));
+    btn.addEventListener("pointerup", (e) => setHeld(false, e));
+    btn.addEventListener("pointercancel", (e) => setHeld(false, e));
+    btn.addEventListener("pointerleave", (e) => setHeld(false, e));
   }
 
   loadLevel(index, preserveProgress = false) {
@@ -1766,7 +1786,10 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
         message: document.getElementById("overlayMessage"),
         stats: document.getElementById("overlayStats"),
         overlayRestartBtn: document.getElementById("overlayRestartBtn"),
-        overlayLevelOneBtn: document.getElementById("overlayLevelOneBtn")
+        overlayLevelOneBtn: document.getElementById("overlayLevelOneBtn"),
+        touchLeft: document.getElementById("touchLeft"),
+        touchRight: document.getElementById("touchRight"),
+        touchJump: document.getElementById("touchJump")
       });
       game.start();
       window.airCurrentGame = game;
