@@ -537,6 +537,7 @@ class AirCurrentGame {
     this.popups = [];
     this.dustPuffs = [];
     this.playerTrails = [];
+    this.sparkles = [];
     this.trailSpawnTimer = 0;
     this.levelTime = 0;
     this.timeLeft = level.timeLimit || 60;
@@ -808,7 +809,34 @@ class AirCurrentGame {
     this.updatePopups(dt);
     this.updateDustPuffs(dt);
     this.updatePlayerTrails(dt);
+    this.updateSparkles(dt);
     this.updateZoneParticles(dt);
+  }
+
+  spawnSparkles(x, y, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count;
+      const speed = 55 + (i % 3) * 28;
+      this.sparkles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        color: i % 2 === 0 ? "#ffd166" : "#38bdf8",
+        radius: 3.2,
+        timer: 0.45,
+        maxTimer: 0.45
+      });
+    }
+  }
+
+  updateSparkles(dt) {
+    for (const s of this.sparkles) {
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.timer -= dt;
+    }
+    this.sparkles = this.sparkles.filter((s) => s.timer > 0);
   }
 
   updatePlayerTrails(dt) {
@@ -879,6 +907,7 @@ class AirCurrentGame {
         this.saveBestScore(this.score);
         this.totalTokensCollected += 1;
         this.sfx.play("token");
+        this.spawnSparkles(token.x, token.y, 10);
         this.popups.push({
           x: token.x,
           y: token.y - 10,
@@ -1114,6 +1143,7 @@ class AirCurrentGame {
     this.renderDustPuffs(ctx);
     this.renderPlayerTrails(ctx);
     this.renderPlayer(ctx);
+    this.renderSparkles(ctx);
     this.renderPopups(ctx);
     this.renderHUD(ctx);
     this.renderZoneHint(ctx);
@@ -1414,6 +1444,18 @@ class AirCurrentGame {
     }
   }
 
+  renderSparkles(ctx) {
+    for (const s of this.sparkles) {
+      ctx.save();
+      ctx.globalAlpha = s.timer / s.maxTimer;
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   renderPopups(ctx) {
     for (const pop of this.popups) {
       ctx.save();
@@ -1518,6 +1560,18 @@ class AirCurrentGame {
     ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("EXIT", cx, y - 8);
+
+    // Rising ambient portal motes.
+    for (let i = 0; i < 4; i++) {
+      const phase = ((this.elapsed * 0.9 + i * 0.25) % 1);
+      const mx = cx + Math.sin(this.elapsed * 3 + i * 1.7) * 14;
+      const my = y + height - phase * (height + 16);
+      ctx.globalAlpha = (1 - phase) * 0.85;
+      ctx.fillStyle = i % 2 === 0 ? "#fff59d" : "#7dd3fc";
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
