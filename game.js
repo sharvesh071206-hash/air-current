@@ -478,6 +478,12 @@ class AirCurrentGame {
         this.loadLevel(1, false);
       });
     }
+    if (ui.pauseBtn) {
+      ui.pauseBtn.addEventListener("click", () => {
+        ui.pauseBtn.blur();
+        this.togglePause();
+      });
+    }
     if (ui.muteBtn) {
       ui.muteBtn.addEventListener("click", () => {
         ui.muteBtn.blur();
@@ -552,6 +558,16 @@ class AirCurrentGame {
     this.syncOverlay();
   }
 
+  togglePause() {
+    if (this.status === "playing") {
+      this.status = "paused";
+      this.resetInputs();
+    } else if (this.status === "paused") {
+      this.status = "playing";
+    }
+    this.syncOverlay();
+  }
+
   toggleMute() {
     this.sfx.muted = !this.sfx.muted;
     if (this.overlay && this.overlay.muteBtn) {
@@ -589,6 +605,10 @@ class AirCurrentGame {
     }
     if (this.overlay.level2Btn) {
       this.overlay.level2Btn.classList.toggle("is-active", this.levelIndex === 1);
+    }
+    if (this.overlay.pauseBtn) {
+      this.overlay.pauseBtn.textContent = this.status === "paused" ? "Resume" : "Pause";
+      this.overlay.pauseBtn.classList.toggle("is-active", this.status === "paused");
     }
     if (!this.overlay.container) return;
     const {
@@ -664,6 +684,11 @@ class AirCurrentGame {
       this.restart();
       return;
     }
+    if (code === "KeyP" || code === "p" || code === "P" || code === "Escape") {
+      if (event.preventDefault) event.preventDefault();
+      this.togglePause();
+      return;
+    }
     if (code === "KeyM" || code === "m" || code === "M") {
       if (event.preventDefault) event.preventDefault();
       this.toggleMute();
@@ -718,6 +743,9 @@ class AirCurrentGame {
   }
 
   update(dt) {
+    if (this.status === "paused") {
+      return;
+    }
     this.elapsed += dt;
     for (const cloud of this.clouds) {
       cloud.x += cloud.speed * dt;
@@ -1061,7 +1089,9 @@ class AirCurrentGame {
     this.renderPopups(ctx);
     this.renderHUD(ctx);
     this.renderZoneHint(ctx);
-    if (this.status === "transition") {
+    if (this.status === "paused") {
+      this.renderSimpleBanner(ctx, "Paused", "Press P, Escape, or Resume to continue flying.");
+    } else if (this.status === "transition") {
       this.renderSimpleBanner(
         ctx,
         `${this.currentLevel.name} Cleared!`,
@@ -1645,6 +1675,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
       game.attachUI({
         level1Btn: document.getElementById("level1Btn"),
         level2Btn: document.getElementById("level2Btn"),
+        pauseBtn: document.getElementById("pauseButton"),
         muteBtn: document.getElementById("muteButton"),
         restartBtn: document.getElementById("restartButton"),
         container: document.getElementById("stateOverlay"),
