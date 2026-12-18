@@ -517,6 +517,8 @@ class AirCurrentGame {
     this.tokens = (level.tokens || []).map((t) => ({ ...t, collected: false }));
     this.popups = [];
     this.dustPuffs = [];
+    this.playerTrails = [];
+    this.trailSpawnTimer = 0;
     this.levelTime = 0;
     this.timeLeft = level.timeLimit || 60;
     this.lossReason = null;
@@ -724,7 +726,35 @@ class AirCurrentGame {
     }
     this.updatePopups(dt);
     this.updateDustPuffs(dt);
+    this.updatePlayerTrails(dt);
     this.updateZoneParticles(dt);
+  }
+
+  updatePlayerTrails(dt) {
+    if (this.status === "playing" && this.activeWindZones.length > 0) {
+      this.trailSpawnTimer -= dt;
+      if (this.trailSpawnTimer <= 0) {
+        this.trailSpawnTimer = 0.045;
+        const zone = this.activeWindZones[0];
+        const palette = ZONE_PALETTES[zone.type] || ZONE_PALETTES.tailwind;
+        this.playerTrails.push({
+          x: this.player.x + this.player.width / 2,
+          y: this.player.y + this.player.height * 0.55,
+          vx: zone.wx * 0.25,
+          vy: zone.wy * 0.12,
+          color: palette.badgeBg,
+          radius: 4.2,
+          timer: 0.34,
+          maxTimer: 0.34
+        });
+      }
+    }
+    for (const tr of this.playerTrails) {
+      tr.x += tr.vx * dt;
+      tr.y += tr.vy * dt;
+      tr.timer -= dt;
+    }
+    this.playerTrails = this.playerTrails.filter((tr) => tr.timer > 0);
   }
 
   spawnDust(x, y, count) {
@@ -999,6 +1029,7 @@ class AirCurrentGame {
     this.renderExit(ctx);
     this.renderHazards(ctx);
     this.renderDustPuffs(ctx);
+    this.renderPlayerTrails(ctx);
     this.renderPlayer(ctx);
     this.renderPopups(ctx);
     this.renderHUD(ctx);
@@ -1495,6 +1526,18 @@ class AirCurrentGame {
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  renderPlayerTrails(ctx) {
+    for (const tr of this.playerTrails) {
+      ctx.save();
+      ctx.globalAlpha = (tr.timer / tr.maxTimer) * 0.5;
+      ctx.fillStyle = tr.color;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, tr.radius * (tr.timer / tr.maxTimer), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
