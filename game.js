@@ -441,6 +441,7 @@ class AirCurrentGame {
     this.status = "playing";
     this.transitionTimer = 0;
     this.score = 0;
+    this.bestScore = this.loadBestScore();
     this.levelStartScore = 0;
     this.totalTokensCollected = 0;
     this.levelStartTokens = 0;
@@ -558,6 +559,31 @@ class AirCurrentGame {
     this.syncOverlay();
   }
 
+  loadBestScore() {
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        const raw = window.localStorage.getItem("airCurrentBestScore");
+        const parsed = parseInt(raw, 10);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+      }
+    } catch (_) {
+      return 0;
+    }
+    return 0;
+  }
+
+  saveBestScore(score) {
+    if (score <= this.bestScore) return;
+    this.bestScore = score;
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem("airCurrentBestScore", String(this.bestScore));
+      }
+    } catch (_) {
+      // Ignore storage errors in restricted contexts.
+    }
+  }
+
   togglePause() {
     if (this.status === "playing") {
       this.status = "paused";
@@ -631,7 +657,7 @@ class AirCurrentGame {
     badge.classList.toggle("is-lose", !isWin);
     title.textContent = this.endTitle;
     message.textContent = this.endMessage;
-    stats.textContent = `Score: ${this.score}  •  Tokens Collected: ${this.totalTokensCollected}  •  Time Left: ${Math.ceil(this.timeLeft)}s`;
+    stats.textContent = `Score: ${this.score}  •  Best: ${this.bestScore}  •  Tokens: ${this.totalTokensCollected}  •  Time Left: ${Math.ceil(this.timeLeft)}s`;
     if (overlayRestartBtn) {
       overlayRestartBtn.textContent = isWin ? "Play Again (R)" : "Restart Level (R)";
     }
@@ -850,6 +876,7 @@ class AirCurrentGame {
       if (rectsOverlap(p, box)) {
         token.collected = true;
         this.score += token.value;
+        this.saveBestScore(this.score);
         this.totalTokensCollected += 1;
         this.sfx.play("token");
         this.popups.push({
@@ -892,6 +919,7 @@ class AirCurrentGame {
     if (this.exit && rectsOverlap(this.player, this.exit)) {
       const clearBonus = 200 + Math.ceil(this.timeLeft) * 10;
       this.score += clearBonus;
+      this.saveBestScore(this.score);
       if (this.levelIndex + 1 < this.levels.length) {
         this.status = "transition";
         this.transitionTimer = 1.25;
