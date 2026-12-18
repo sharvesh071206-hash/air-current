@@ -466,6 +466,18 @@ class AirCurrentGame {
 
   attachUI(ui) {
     this.overlay = ui;
+    if (ui.level1Btn) {
+      ui.level1Btn.addEventListener("click", () => {
+        ui.level1Btn.blur();
+        this.loadLevel(0, false);
+      });
+    }
+    if (ui.level2Btn) {
+      ui.level2Btn.addEventListener("click", () => {
+        ui.level2Btn.blur();
+        this.loadLevel(1, false);
+      });
+    }
     if (ui.muteBtn) {
       ui.muteBtn.addEventListener("click", () => {
         ui.muteBtn.blur();
@@ -571,7 +583,14 @@ class AirCurrentGame {
   }
 
   syncOverlay() {
-    if (!this.overlay || !this.overlay.container) return;
+    if (!this.overlay) return;
+    if (this.overlay.level1Btn) {
+      this.overlay.level1Btn.classList.toggle("is-active", this.levelIndex === 0);
+    }
+    if (this.overlay.level2Btn) {
+      this.overlay.level2Btn.classList.toggle("is-active", this.levelIndex === 1);
+    }
+    if (!this.overlay.container) return;
     const {
       container,
       badge,
@@ -648,6 +667,14 @@ class AirCurrentGame {
     if (code === "KeyM" || code === "m" || code === "M") {
       if (event.preventDefault) event.preventDefault();
       this.toggleMute();
+      return;
+    }
+    if (code === "Digit1" || code === "1") {
+      this.loadLevel(0, false);
+      return;
+    }
+    if (code === "Digit2" || code === "2") {
+      this.loadLevel(1, false);
       return;
     }
     if (code === "ArrowLeft" || code === "KeyA" || code === "a" || code === "A") {
@@ -1616,6 +1643,8 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     if (canvas) {
       const game = new AirCurrentGame(canvas);
       game.attachUI({
+        level1Btn: document.getElementById("level1Btn"),
+        level2Btn: document.getElementById("level2Btn"),
         muteBtn: document.getElementById("muteButton"),
         restartBtn: document.getElementById("restartButton"),
         container: document.getElementById("stateOverlay"),

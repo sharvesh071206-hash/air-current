@@ -80,6 +80,12 @@ body {
   background: #ffffff;
 }
 
+.btn-secondary-pill.is-active {
+  background: #1778c2;
+  border-color: #1778c2;
+  color: #ffffff;
+}
+
 .btn-restart {
   padding: 7px 14px;
   border: 0;
