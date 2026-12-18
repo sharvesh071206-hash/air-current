@@ -274,7 +274,9 @@ function createPlayer(spawn) {
     coyoteTimer: 0,
     jumpBufferTimer: 0,
     walkCycle: 0,
-    scarfWave: 0
+    scarfWave: 0,
+    scaleX: 1,
+    scaleY: 1
   };
 }
 
@@ -514,6 +516,7 @@ class AirCurrentGame {
     this.hazards = (level.hazards || []).map((h) => ({ ...h }));
     this.tokens = (level.tokens || []).map((t) => ({ ...t, collected: false }));
     this.popups = [];
+    this.dustPuffs = [];
     this.levelTime = 0;
     this.timeLeft = level.timeLimit || 60;
     this.lossReason = null;
@@ -720,7 +723,33 @@ class AirCurrentGame {
       }
     }
     this.updatePopups(dt);
+    this.updateDustPuffs(dt);
     this.updateZoneParticles(dt);
+  }
+
+  spawnDust(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const spread = (i - (count - 1) / 2) * 26;
+      this.dustPuffs.push({
+        x: x + (i % 2 === 0 ? -4 : 4),
+        y: y - 2,
+        vx: spread,
+        vy: -18 - (i % 3) * 10,
+        radius: 4 + (i % 2) * 2,
+        timer: 0.36,
+        maxTimer: 0.36
+      });
+    }
+  }
+
+  updateDustPuffs(dt) {
+    for (const d of this.dustPuffs) {
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.radius += 6 * dt;
+      d.timer -= dt;
+    }
+    this.dustPuffs = this.dustPuffs.filter((d) => d.timer > 0);
   }
 
   checkTokenCollections() {
@@ -851,11 +880,15 @@ class AirCurrentGame {
       p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
     }
 
+    const wasGrounded = p.grounded;
     if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
       p.vy = -PLAYER_CONFIG.jumpSpeed;
       p.grounded = false;
       p.coyoteTimer = 0;
       p.jumpBufferTimer = 0;
+      p.scaleX = 0.84;
+      p.scaleY = 1.18;
+      this.spawnDust(p.x + p.width / 2, p.y + p.height, 4);
       this.sfx.play("jump");
     }
 
@@ -938,6 +971,14 @@ class AirCurrentGame {
       return;
     }
 
+    if (!wasGrounded && p.grounded) {
+      p.scaleX = 1.18;
+      p.scaleY = 0.84;
+      this.spawnDust(p.x + p.width / 2, p.y + p.height, 5);
+    }
+    p.scaleX = easeValue(p.scaleX, 1, 14, dt);
+    p.scaleY = easeValue(p.scaleY, 1, 14, dt);
+
     if (p.grounded && Math.abs(p.vx) > 15) {
       p.walkCycle += dt * 11;
     } else {
@@ -957,6 +998,7 @@ class AirCurrentGame {
     this.renderTokens(ctx);
     this.renderExit(ctx);
     this.renderHazards(ctx);
+    this.renderDustPuffs(ctx);
     this.renderPlayer(ctx);
     this.renderPopups(ctx);
     this.renderHUD(ctx);
@@ -1446,6 +1488,18 @@ class AirCurrentGame {
     }
   }
 
+  renderDustPuffs(ctx) {
+    for (const d of this.dustPuffs) {
+      ctx.save();
+      ctx.globalAlpha = (d.timer / d.maxTimer) * 0.65;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   renderPlayer(ctx) {
     const p = this.player;
     const cx = p.x + p.width / 2;
@@ -1453,6 +1507,9 @@ class AirCurrentGame {
     const stride = p.grounded ? Math.sin(p.walkCycle) * 3 : 0;
 
     ctx.save();
+    ctx.translate(cx, bottomY);
+    ctx.scale(p.scaleX, p.scaleY);
+    ctx.translate(-cx, -bottomY);
 
     // Flowing wind scarf behind the sky-explorer.
     const scarfDir = -p.facing;
